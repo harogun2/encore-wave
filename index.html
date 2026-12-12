@@ -4,238 +4,543 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b1f">
-<title>Encore Wave - shake your lightstick</title>
-<meta name="description" content="A phone game: tilt to pick your lightstick color, shake to wave it, and fill the stadium for an encore.">
+<title>Encore Wave: Fandom Takeover</title>
+<meta name="description" content="A joint K-pop concert. Four fandoms, one stadium. Tilt to aim, shake your lightstick, shout the fanchant and take the most seats. Share your fancam result card on X.">
+<meta property="og:title" content="Encore Wave: Fandom Takeover">
+<meta property="og:description" content="Four fandoms, one stadium. How much of it can your fandom light up in 45 seconds?">
+<meta name="twitter:card" content="summary">
 <style>
-  :root { --night:#0b0b1f; --card:#17173a; --text:#f4f1ff; --muted:#c9c3e6; --pink:#ff5fae; --violet:#a78bfa; --cyan:#5ee1ff; --yellow:#ffd166; --red:#ff6b6b; }
+  :root { --night:#0b0b1f; --card:#17173a; --line:#3a3a6e; --text:#f4f1ff; --muted:#c9c3e6; --pink:#ff5fae; --yellow:#ffd166; --cyan:#5ee1ff; --empty:#2a2a55; --me:#ff5fae; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--night); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", sans-serif; overscroll-behavior: none; }
-  body { display: flex; flex-direction: column; align-items: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-  main { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
-  h1 { margin: 4px 0 0; font-size: 30px; font-weight: 900; text-align: center; letter-spacing: -.02em; }
-  h1 span { background: linear-gradient(90deg, var(--pink), var(--violet), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: var(--night); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", sans-serif; overscroll-behavior: none; }
+  body { display: flex; justify-content: center; padding: max(14px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); touch-action: manipulation; }
+  main { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 12px; }
+  h1 { margin: 4px 0 0; font-size: 28px; font-weight: 900; text-align: center; letter-spacing: -.02em; line-height: 1.15; }
+  h1 span { display: block; font-size: 18px; background: linear-gradient(90deg, var(--pink), var(--yellow), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .sub { margin: 0; text-align: center; color: var(--muted); font-size: 15px; }
-  .hud { display: flex; justify-content: space-between; font-weight: 800; font-size: 15px; color: var(--muted); }
+  .panel { background: var(--card); border: 2px solid var(--line); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .panel h2 { margin: 0; font-size: 20px; }
+  .panel p, .panel li { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+  .panel ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+  .panel li b { color: var(--text); }
+  .fandoms { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .fandoms button { min-height: 72px; border-radius: 16px; border: 2px solid var(--line); background: #0f0f2b; color: var(--text); font: inherit; cursor: pointer; text-align: left; padding: 10px 12px; }
+  .fandoms button b { display: block; font-size: 18px; color: var(--c); }
+  .fandoms button small { color: var(--muted); }
+  .fandoms button[aria-pressed="true"] { border-color: var(--c); box-shadow: 0 0 0 2px var(--c) inset, 0 0 20px var(--c); }
+  .opt { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--text); font-size: 15px; }
+  .opt input { width: 22px; height: 22px; accent-color: var(--me); }
+  .big { width: 100%; min-height: 58px; border-radius: 16px; border: 0; font: inherit; font-weight: 900; font-size: 18px; cursor: pointer; background: linear-gradient(90deg, var(--pink), var(--yellow)); color: var(--night); }
+  .big:disabled { opacity: .45; cursor: not-allowed; }
+  .big.alt { background: var(--card); color: var(--text); border: 2px solid var(--line); }
+  .big.x { background: #000; color: #fff; border: 2px solid #fff; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hud { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; color: var(--muted); font-size: 14px; margin-bottom: 8px; }
   .hud b { color: var(--text); font-size: 20px; }
-  .stage { position: relative; height: 150px; border-radius: 20px; overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #2a1b6b, #0b0b1f 70%); border: 2px solid #3a3a6e; }
-  .call { position: absolute; top: 12px; left: 0; right: 0; text-align: center; font-weight: 900; font-size: 22px; text-shadow: 0 0 14px currentColor; }
-  .call small { display: block; font-size: 12px; color: var(--muted); text-shadow: none; letter-spacing: .1em; }
-  .crowd { position: absolute; bottom: 0; left: 0; right: 0; height: 64px; display: flex; justify-content: space-around; align-items: flex-end; padding: 0 6px; }
-  .crowd i { width: 6px; height: 26px; border-radius: 3px; background: #3a3a6e; transition: background .2s, box-shadow .2s, transform .15s; transform-origin: bottom; }
-  .crowd i.lit { box-shadow: 0 0 10px currentColor; }
-  .gauge { height: 26px; border-radius: 999px; background: var(--card); border: 2px solid #3a3a6e; overflow: hidden; position: relative; }
-  .gauge > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--pink), var(--yellow)); transition: width .12s linear; }
-  .gauge span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--night); mix-blend-mode: normal; text-shadow: 0 0 4px rgba(255,255,255,.6); }
-  .stick { display: grid; place-items: center; height: 170px; }
-  .stick svg { height: 160px; transition: transform .08s; filter: drop-shadow(0 0 18px var(--glow, var(--violet))); }
-  .colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .colors button, .big { min-height: 52px; border-radius: 16px; border: 2px solid #3a3a6e; background: var(--card); color: var(--text); font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
-  .colors button[aria-pressed="true"] { border-color: currentColor; box-shadow: 0 0 0 2px currentColor inset, 0 0 18px currentColor; }
-  .big { width: 100%; min-height: 64px; font-size: 20px; background: linear-gradient(90deg, var(--pink), var(--yellow)); color: var(--night); border: 0; }
-  .big.alt { background: var(--card); color: var(--text); border: 2px solid var(--violet); }
-  .hint { margin: 0; text-align: center; color: var(--muted); font-size: 14px; min-height: 2.6em; }
-  .panel { background: var(--card); border: 2px solid #3a3a6e; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-  .panel h2 { margin: 0; font-size: 22px; }
-  .panel p { margin: 0; color: var(--muted); }
-  code.commit { display: block; padding: 12px; border-radius: 12px; background: #0b0b1f; border: 1px solid var(--cyan); color: var(--cyan); font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .now { text-align: center; font-weight: 900; font-size: 15px; padding: 8px; border-radius: 12px; background: #0f0f2b; border: 1px solid var(--line); min-height: 40px; margin-bottom: 8px; }
+  .now.chant { border-color: var(--yellow); background: #2a2410; color: var(--yellow); }
+  .stadium { position: relative; padding: 10px 8px 8px; border-radius: 22px 22px 60px 60px; background: radial-gradient(120% 80% at 50% 0%, #2a1b6b, #0b0b1f 75%); border: 2px solid var(--line); margin-bottom: 10px; }
+  .stage-bar { margin: 0 auto 8px; width: 46%; height: 16px; border-radius: 0 0 12px 12px; background: linear-gradient(90deg, var(--pink), var(--yellow), var(--cyan)); font-size: 10px; font-weight: 900; color: var(--night); text-align: center; line-height: 16px; letter-spacing: .1em; }
+  .seats { display: grid; grid-template-columns: repeat(18, 1fr); gap: 3px; }
+  .seats i { aspect-ratio: 1; border-radius: 50%; background: var(--empty); transition: background .15s; }
+  .seats i:nth-child(18n+7), .seats i:nth-child(18n+13) { margin-left: 4px; }
+  .sections { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 6px; text-align: center; font-size: 12px; font-weight: 800; color: var(--muted); }
+  .sections span.aim { color: var(--text); text-shadow: 0 0 10px var(--me); }
+  .meter { display: grid; grid-template-columns: 72px 1fr 40px; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--muted); margin-bottom: 8px; }
+  .meter .track { height: 16px; border-radius: 999px; background: #0f0f2b; border: 1px solid var(--line); overflow: hidden; }
+  .meter .fill { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--me), var(--yellow)); transition: width .1s; }
+  .meter.mic .fill { background: var(--yellow); }
+  .bars { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+  .bar { display: grid; grid-template-columns: 110px 1fr 46px; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; }
+  .bar .track { height: 14px; border-radius: 999px; background: #0f0f2b; overflow: hidden; }
+  .bar .fill { display: block; height: 100%; background: var(--c); transition: width .2s; }
+  .bar .name { color: var(--c); white-space: nowrap; }
+  .bar .pct { text-align: right; }
+  .bar.me .name::after { content: " (you)"; color: var(--muted); font-weight: 600; }
+  .aim-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+  .aim-btns button { min-height: 48px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
+  .aim-btns button[aria-pressed="true"] { border-color: var(--me); box-shadow: 0 0 14px var(--me); }
+  .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+  #chant:not(:disabled) { background: var(--yellow); }
+  .hint { margin: 8px 0 0; text-align: center; color: var(--muted); font-size: 14px; min-height: 2.6em; }
+  .result-big { font-size: 46px; font-weight: 900; text-align: center; line-height: 1; color: var(--me); text-shadow: 0 0 24px var(--me); }
+  .rank { text-align: center; font-weight: 800; font-size: 16px; }
+  code.commit { display: block; padding: 10px; border-radius: 12px; background: #0b0b1f; border: 1px solid var(--cyan); color: var(--cyan); font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+  .cam { position: relative; border-radius: 16px; overflow: hidden; background: #000; }
+  .cam video { width: 100%; display: block; transform: scaleX(-1); }
+  canvas#card { width: 100%; height: auto; border-radius: 16px; border: 2px solid var(--line); }
+  .shared { border-color: var(--yellow); }
+  .note { font-size: 12px; color: var(--muted); text-align: center; margin: 4px 0 0; }
+  .flash { animation: flash .4s; }
+  @keyframes flash { from { box-shadow: 0 0 0 6px var(--yellow), 0 0 60px var(--yellow); } to { box-shadow: none; } }
   [hidden] { display: none !important; }
   :focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
-  .flash { animation: flash .35s; }
-  @keyframes flash { from { background: rgba(255,209,102,.35); } to { background: transparent; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>Encore <span>Wave</span></h1>
-  <p class="sub">Tilt to pick your lightstick color. Shake to wave it. Fill the stadium before the show ends.</p>
+  <h1>Encore Wave <span>Fandom Takeover</span></h1>
+  <p class="sub">A joint concert. Four fandoms. One stadium.</p>
+
+  <section id="sharedBox" class="panel shared" hidden aria-live="polite">
+    <h2 id="sharedTitle"></h2>
+    <p id="sharedText"></p>
+  </section>
 
   <section id="intro" class="panel">
-    <h2>How to play</h2>
-    <p>1. The stage calls a color. Tilt your phone left, center or right to match it.</p>
-    <p>2. Shake to wave. The right color fills the encore gauge. The wrong color drains it.</p>
-    <p>3. Reach 100% in 40 seconds to get an encore and your own commit message.</p>
-    <p>No sensors? Use the color buttons and tap WAVE.</p>
-    <button id="start" class="big" type="button">Start the show</button>
+    <h2>1. Pick your fandom</h2>
+    <div class="fandoms" id="fandoms" role="group" aria-label="Your fandom"></div>
+    <h2>2. Use your whole phone</h2>
+    <ul>
+      <li><b>Shake</b> your lightstick to take seats and fill the Encore gauge.</li>
+      <li><b>Tilt</b> left, center or right to aim at a stadium section.</li>
+      <li><b>Shout</b> during FANCHANT TIME for bonus seats (microphone).</li>
+      <li><b>Feel</b> the beat: your phone buzzes when stages change and when your Encore bursts.</li>
+      <li><b>Selfie</b> fancam on your result card at the end (camera, optional).</li>
+    </ul>
+    <p>Three computer fandoms fight back. Your group's stage doubles your waves. Hold the most seats after 45 seconds.</p>
+    <label class="opt"><input type="checkbox" id="useMic" checked> Use the microphone for fanchant</label>
+    <label class="opt"><input type="checkbox" id="useSound" checked> Play sound effects</label>
+    <p>No sensors or permissions? Every part also works with buttons.</p>
+    <button id="start" class="big" type="button" disabled>Pick a fandom first</button>
   </section>
 
   <section id="game" hidden>
-    <div class="hud"><span>Time <b id="time">40.0</b>s</span><span>Hits <b id="hits">0</b></span></div>
-    <div class="stage" id="stage">
-      <div class="call" id="call" aria-live="polite"><small>THE STAGE CALLS</small>PINK</div>
-      <div class="crowd" id="crowd" aria-hidden="true"></div>
+    <div class="hud"><span>Time <b id="time">45.0</b>s</span><span>Your seats <b id="mySeats">0</b></span></div>
+    <div class="now" id="now" aria-live="polite"></div>
+    <div class="stadium" id="stadium">
+      <div class="stage-bar">STAGE</div>
+      <div class="seats" id="seats" aria-hidden="true"></div>
+      <div class="sections" aria-hidden="true"><span>LEFT</span><span>CENTER</span><span>RIGHT</span></div>
     </div>
-    <div class="gauge" role="progressbar" aria-label="Encore gauge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div><span id="pct">0%</span></div>
-    <div class="stick" aria-hidden="true">
-      <svg id="stick" viewBox="0 0 60 160"><defs><radialGradient id="bulb"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fff" stop-opacity=".9"/><stop id="bulbColor" offset="1" stop-color="#a78bfa"/></radialGradient></defs>
-        <g id="stickColor" style="color: var(--violet)"><circle cx="30" cy="34" r="28" fill="url(#bulb)"/><circle cx="30" cy="34" r="28" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/></g>
-        <rect x="22" y="60" width="16" height="96" rx="7" fill="#e9e4ff"/><rect x="22" y="72" width="16" height="6" fill="#3a3a6e"/></svg>
+    <div class="meter" role="progressbar" aria-label="Encore gauge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="encoreMeter"><span>ENCORE</span><span class="track"><span class="fill" id="encoreFill"></span></span><span id="encorePct">0%</span></div>
+    <div class="meter mic" id="micMeter" hidden aria-hidden="true"><span>VOICE</span><span class="track"><span class="fill" id="micFill"></span></span><span id="micState">mic</span></div>
+    <div class="bars" id="bars"></div>
+    <div class="aim-btns" role="group" aria-label="Aim at section">
+      <button type="button" data-a="0" aria-pressed="false">Left</button>
+      <button type="button" data-a="1" aria-pressed="true">Center</button>
+      <button type="button" data-a="2" aria-pressed="false">Right</button>
     </div>
-    <div class="colors" role="group" aria-label="Lightstick color">
-      <button type="button" data-c="0" style="color: var(--pink)" aria-pressed="false">Pink</button>
-      <button type="button" data-c="1" style="color: var(--violet)" aria-pressed="true">Violet</button>
-      <button type="button" data-c="2" style="color: var(--cyan)" aria-pressed="false">Cyan</button>
+    <div class="actions">
+      <button id="wave" class="big" type="button">WAVE</button>
+      <button id="chant" class="big alt" type="button" disabled>CHANT</button>
     </div>
-    <button id="wave" class="big alt" type="button">WAVE</button>
     <p class="hint" id="hint"></p>
   </section>
 
   <section id="end" class="panel" hidden aria-live="polite">
-    <h2 id="endTitle">ENCORE!</h2>
-    <p id="endText"></p>
+    <h2 id="endTitle"></h2>
+    <div class="result-big" id="endPct"></div>
+    <div class="rank" id="endRank"></div>
+    <div class="bars" id="endBars"></div>
     <code class="commit" id="commit"></code>
-    <button id="copy" class="big alt" type="button">Copy commit message</button>
+    <h2>Your fancam result card</h2>
+    <div class="cam" id="camBox" hidden><video id="video" playsinline muted></video></div>
+    <div class="row">
+      <button id="camOn" class="big alt" type="button">Add selfie</button>
+      <button id="snap" class="big" type="button" hidden>Snap</button>
+      <button id="saveCard" class="big alt" type="button">Save card</button>
+    </div>
+    <canvas id="card" width="1080" height="1350" role="img" aria-label="Result card image"></canvas>
+    <p class="note">Your selfie stays on your phone. Nothing is uploaded.</p>
+    <button id="shareX" class="big x" type="button">Share on X</button>
+    <div class="row">
+      <button id="shareMore" class="big alt" type="button">Share card…</button>
+      <button id="copyLink" class="big alt" type="button">Copy link</button>
+    </div>
     <button id="again" class="big" type="button">Play again</button>
   </section>
+
+  <p class="note">Fan-made game. Not affiliated with any artist or agency. Group names are used only to cheer them on.</p>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
-const COLORS = [
-  { name: 'PINK', css: '#ff5fae' },
-  { name: 'VIOLET', css: '#a78bfa' },
-  { name: 'CYAN', css: '#5ee1ff' },
+// 2026 MAMA 팬 투표 Top 10 에 든 그룹 가운데 팬덤 화력이 큰 네 팀. 색은 구분용이며 공식 색이 아니다.
+const FANDOMS = [
+  { id: 'army',   group: 'BTS',        fandom: 'ARMY',   color: '#b98cff', tags: ['BTS', 'ARMY'] },
+  { id: 'engene', group: 'ENHYPEN',    fandom: 'ENGENE', color: '#ff9147', tags: ['ENHYPEN', 'ENGENE'] },
+  { id: 'stay',   group: 'Stray Kids', fandom: 'STAY',   color: '#ff4d6d', tags: ['StrayKids', 'STAY'] },
+  { id: 'carat',  group: 'SEVENTEEN',  fandom: 'CARAT',  color: '#7fd1ff', tags: ['SEVENTEEN', 'CARAT'] },
 ];
-const TIME = 40, CALL_EVERY = 5;
-let s = null, timer = null, sensors = { motion: false, tilt: false };
+const COLS = 18, ROWS = 10, SEATS = COLS * ROWS, TIME = 45, STAGE_EVERY = 9, COOLDOWN = 150;
+const CHANTS = [[14, 18], [32, 36]]; // 응원법 시간(초)
+const SITE = location.origin + location.pathname;
+let me = null, g = null, timer = null;
+const dev = { motion: false, tilt: false, mic: false, cam: false };
 
-// 관중 응원봉 24개
-const crowd = $('crowd');
-for (let i = 0; i < 24; i++) crowd.append(document.createElement('i'));
+// ── 소리: 파일 없이 Web Audio 로 만든다 ──
+let ac = null;
+function beep(freq, dur = .08, type = 'square', vol = .05) {
+  if (!ac || !$('useSound').checked) return;
+  const o = ac.createOscillator(), v = ac.createGain();
+  o.type = type; o.frequency.value = freq; v.gain.value = vol;
+  v.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + dur);
+  o.connect(v).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+function cheer(dur = .9) {
+  if (!ac || !$('useSound').checked) return;
+  const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length) * .25;
+  const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1200;
+  n.buffer = b; n.connect(f).connect(ac.destination); n.start();
+}
+const buzz = p => { if (navigator.vibrate) navigator.vibrate(p); };
 
-function setColor(c, fromTilt) {
-  if (!s || s.color === c) return;
-  s.color = c;
-  $('stickColor').style.color = COLORS[c].css;
-  $('bulbColor').setAttribute('stop-color', COLORS[c].css);
-  document.querySelector('.stick svg').style.setProperty('--glow', COLORS[c].css);
-  for (const b of document.querySelectorAll('.colors button')) b.setAttribute('aria-pressed', String(+b.dataset.c === c));
-  if (!fromTilt) s.usedButtons = true;
+// ── 팬덤 고르기 ──
+$('fandoms').replaceChildren(...FANDOMS.map((f, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.style.setProperty('--c', f.color); b.setAttribute('aria-pressed', 'false');
+  b.innerHTML = `<b>${f.fandom}</b><small>${f.group}</small>`;
+  b.addEventListener('click', () => pickFandom(i));
+  return b;
+}));
+function pickFandom(i) {
+  me = i;
+  document.querySelectorAll('#fandoms button').forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
+  document.documentElement.style.setProperty('--me', FANDOMS[i].color);
+  $('start').disabled = false;
+  $('start').textContent = `Start the show as ${FANDOMS[i].fandom}`;
 }
 
-function newCall() {
-  let c; do { c = Math.floor(Math.random() * 3); } while (s && c === s.call);
-  s.call = c;
-  $('call').innerHTML = `<small>THE STAGE CALLS</small>${COLORS[c].name}`;
-  $('call').style.color = COLORS[c].css;
-  $('stage').classList.remove('flash'); void $('stage').offsetWidth; $('stage').classList.add('flash');
-  if (navigator.vibrate) navigator.vibrate(60);
+// ── 좌석 180개, 구역 3개 ──
+for (let i = 0; i < SEATS; i++) $('seats').append(document.createElement('i'));
+const seatEls = [...$('seats').children];
+const sectionOf = idx => { const c = idx % COLS; return c < 6 ? 0 : c < 12 ? 1 : 2; };
+const SECTION_SEATS = [0, 1, 2].map(s => [...Array(SEATS).keys()].filter(i => sectionOf(i) === s));
+const counts = () => { const c = [0, 0, 0, 0]; for (const o of g.owner) if (o >= 0) c[o]++; return c; };
+
+// 한 구역에서 좌석 n개를 차지한다. 빈자리를 먼저, 없으면 그 구역에서 가장 많이 가진 다른 팬덤 자리를 뺏는다.
+function take(f, section, n) {
+  const seats = SECTION_SEATS[section];
+  for (let k = 0; k < n; k++) {
+    let pool = seats.filter(i => g.owner[i] === -1);
+    if (!pool.length) {
+      const c = [0, 0, 0, 0]; for (const i of seats) c[g.owner[i]]++;
+      let top = -1, best = 0; c.forEach((v, j) => { if (j !== f && v > best) { best = v; top = j; } });
+      if (top < 0) return;
+      pool = seats.filter(i => g.owner[i] === top);
+    }
+    const i = pool[Math.floor(Math.random() * pool.length)];
+    g.owner[i] = f;
+    seatEls[i].style.background = FANDOMS[f].color;
+  }
 }
 
-const COOLDOWN = 150; // 흔들기와 누르기 모두 0.15초에 한 번만 센다
-function wave(power = 1) {
-  if (!s || s.over) return;
+function setAim(a) {
+  if (!g || g.aim === a) return;
+  g.aim = a;
+  document.querySelectorAll('.aim-btns button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.a === a)));
+  document.querySelectorAll('.sections span').forEach((s, j) => s.classList.toggle('aim', j === a));
+}
+
+// 앙코르 게이지: 흔들기와 함성으로 차고, 가득 차면 지금 노리는 구역에서 좌석을 한꺼번에 차지한다
+function addEncore(v) {
+  g.encore = Math.min(100, g.encore + v);
+  if (g.encore >= 100) {
+    g.encore = 0; g.bursts++;
+    take(me, g.aim, 16);
+    $('stadium').classList.remove('flash'); void $('stadium').offsetWidth; $('stadium').classList.add('flash');
+    buzz([120, 60, 120, 60, 220]); cheer(1.2); beep(880, .2, 'sawtooth', .06);
+    $('hint').textContent = `ENCORE BURST! ${FANDOMS[me].fandom} lit up 16 seats at once.`;
+  }
+}
+
+function wave() {
+  if (!g || g.over) return;
   const now = performance.now();
-  if (now - s.lastWave < COOLDOWN) return;
-  s.lastWave = now;
-  const right = s.color === s.call;
-  s.waves++;
-  if (right) { s.gauge = Math.min(100, s.gauge + 1.6 * power); s.hits++; s.streak++; s.best = Math.max(s.best, s.streak); }
-  else { s.gauge = Math.max(0, s.gauge - 3); s.streak = 0; s.misses++; if (navigator.vibrate) navigator.vibrate([30, 40, 30]); }
-  const stick = $('stick');
-  stick.style.transform = `rotate(${s.waves % 2 ? 14 : -14}deg)`;
-  setTimeout(() => { stick.style.transform = ''; }, 90);
-  $('hint').textContent = right ? (s.streak >= 10 ? `Streak ${s.streak}! The crowd is going wild.` : 'Nice wave!') : `Wrong color! The stage wants ${COLORS[s.call].name}.`;
+  if (now - g.lastWave < COOLDOWN) return;
+  g.lastWave = now; g.waves++;
+  const bonus = g.stage === me ? 2 : 1;
+  take(me, g.aim, 2 * bonus);
+  addEncore(3.5 * bonus);
+  beep(bonus > 1 ? 660 : 440, .05);
+  if (bonus > 1) buzz(15);
+  if (!/BURST/.test($('hint').textContent) || g.waves % 8 === 0)
+    $('hint').textContent = bonus > 1 ? `Your group is on stage. Waves count double!` : 'Keep waving! Aim where rivals are strong.';
   draw();
-  if (s.gauge >= 100) finish(true);
+}
+
+// 함성: 응원법 시간에만 점수가 된다. 마이크 소리 크기 또는 CHANT 버튼.
+function chantHit(power) {
+  if (!g || !g.chanting) return;
+  const now = performance.now();
+  if (now - g.lastChant < 200) return;
+  g.lastChant = now; g.chants++;
+  take(me, g.aim, power);
+  addEncore(4);
+  beep(520 + power * 60, .06, 'triangle');
+}
+
+// ── 컴퓨터 팬덤 셋: 시간이 갈수록 빨라지고, 절반은 내가 가장 강한 구역을 노린다 ──
+function cpuTurn(dt) {
+  const t = (performance.now() - g.t0) / 1000;
+  const rate = 2.3 + t * 0.05;
+  for (let f = 0; f < 4; f++) {
+    if (f === me) continue;
+    g.cpuAcc[f] += dt / 1000 * rate * (0.8 + Math.random() * 0.4) * (g.stage === f ? 2 : 1) * (g.chanting ? 1.3 : 1);
+    while (g.cpuAcc[f] >= 1) {
+      g.cpuAcc[f] -= 1;
+      const mine = [0, 1, 2].map(s => SECTION_SEATS[s].filter(i => g.owner[i] === me).length);
+      take(f, Math.random() < 0.5 ? mine.indexOf(Math.max(...mine)) : Math.floor(Math.random() * 3), 2);
+    }
+  }
+}
+
+function drawBars(c, el) {
+  el.replaceChildren(...FANDOMS.map((f, i) => ({ f, i, v: c[i] })).sort((a, b) => b.v - a.v).map(({ f, i, v }) => {
+    const p = Math.round(v / SEATS * 100);
+    const d = document.createElement('div');
+    d.className = 'bar' + (i === me ? ' me' : ''); d.style.setProperty('--c', f.color);
+    d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${f.fandom} ${p} percent`);
+    d.innerHTML = `<span class="name">${f.fandom}</span><span class="track"><span class="fill" style="width:${p}%"></span></span><span class="pct">${p}%</span>`;
+    return d;
+  }));
 }
 
 function draw() {
-  $('bar').style.width = s.gauge + '%';
-  $('pct').textContent = Math.floor(s.gauge) + '%';
-  document.querySelector('.gauge').setAttribute('aria-valuenow', Math.floor(s.gauge));
-  $('hits').textContent = s.hits;
-  const lit = Math.round(s.gauge / 100 * 24);
-  crowd.querySelectorAll('i').forEach((el, i) => {
-    const on = i < lit;
-    el.classList.toggle('lit', on);
-    el.style.background = on ? COLORS[s.call].css : '#3a3a6e';
-    el.style.color = on ? COLORS[s.call].css : '';
-    el.style.transform = on ? `rotate(${(s.waves + i) % 2 ? 8 : -8}deg)` : '';
-  });
+  const c = counts();
+  $('mySeats').textContent = c[me];
+  drawBars(c, $('bars'));
+  $('encoreFill').style.width = g.encore + '%';
+  $('encorePct').textContent = Math.floor(g.encore) + '%';
+  $('encoreMeter').setAttribute('aria-valuenow', Math.floor(g.encore));
 }
 
 function tick() {
-  const now = performance.now();
-  const left = Math.max(0, TIME - (now - s.t0) / 1000);
-  // 흔들지 않으면 관중 불빛이 조금씩 꺼진다
-  s.gauge = Math.max(0, s.gauge - 0.06 * ((now - s.lastTick) / 100)); s.lastTick = now; draw();
+  const now = performance.now(), el = (now - g.t0) / 1000;
+  const left = Math.max(0, TIME - el);
   $('time').textContent = left.toFixed(1);
-  const n = Math.floor((TIME - left) / CALL_EVERY);
-  if (n !== s.calls) { s.calls = n; newCall(); }
-  if (left <= 0) finish(false);
+  // 무대 교대
+  const n = Math.min(g.order.length - 1, Math.floor(el / STAGE_EVERY));
+  if (n !== g.stageN) {
+    g.stageN = n; g.stage = g.order[n];
+    buzz(g.stage === me ? [80, 40, 80] : 40); beep(g.stage === me ? 990 : 330, .12, 'sine', .07);
+  }
+  // 응원법 시간
+  const chanting = CHANTS.some(([a, b]) => el >= a && el < b);
+  if (chanting !== g.chanting) {
+    g.chanting = chanting;
+    $('chant').disabled = !chanting;
+    if (chanting) { buzz([200, 80, 200]); cheer(.6); }
+  }
+  const f = FANDOMS[g.stage];
+  $('now').classList.toggle('chant', g.chanting);
+  $('now').innerHTML = g.chanting
+    ? `📣 FANCHANT TIME! ${dev.mic ? 'Shout your fanchant!' : 'Tap CHANT fast!'}`
+    : `Now on stage: <span style="color:${f.color}">${f.group}</span>. ${f.fandom} waves count x2`;
+  readMic();
+  cpuTurn(now - g.lastTick); g.lastTick = now;
+  draw();
+  if (left <= 0) finish();
 }
 
-function finish(won) {
-  if (s.over) return;
-  s.over = true; clearInterval(timer);
-  const secs = ((performance.now() - s.t0) / 1000).toFixed(1);
-  const how = sensors.motion && !s.usedButtons ? 'shake+tilt' : sensors.motion ? 'shake' : 'buttons';
-  if (won && navigator.vibrate) navigator.vibrate([100, 60, 100, 60, 300]);
-  $('game').hidden = true; $('end').hidden = false;
-  $('endTitle').textContent = won ? 'ENCORE!' : 'The lights went down';
-  $('endText').textContent = won
-    ? `You lit up the stadium in ${secs}s with ${s.hits} good waves and a best streak of ${s.best}.`
-    : `The gauge reached ${Math.floor(s.gauge)}%. Match the called color and keep waving.`;
-  $('commit').textContent = won
-    ? `feat(encore): light up the stadium in ${secs}s\n\n- ${s.hits} waves on the called color, best streak ${s.best}\n- ${s.misses} wrong-color waves\n- played with ${how}`
-    : `wip(show): gauge stopped at ${Math.floor(s.gauge)}%\n\n- ${s.hits} good waves, ${s.misses} wrong-color waves\n- next time: watch the color call`;
-  $('again').focus();
+// ── 마이크: 소리 크기만 잰다. 녹음하거나 보내지 않는다 ──
+let micStream = null, analyser = null, micBuf = null;
+async function startMic() {
+  if (!$('useMic').checked || !navigator.mediaDevices?.getUserMedia) return;
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
+    const src = ac.createMediaStreamSource(micStream);
+    analyser = ac.createAnalyser(); analyser.fftSize = 512; micBuf = new Uint8Array(analyser.fftSize);
+    src.connect(analyser);
+    dev.mic = true; $('micMeter').hidden = false;
+  } catch (e) { dev.mic = false; }
 }
+function readMic() {
+  if (!analyser) return;
+  analyser.getByteTimeDomainData(micBuf);
+  let sum = 0; for (const v of micBuf) { const x = (v - 128) / 128; sum += x * x; }
+  const level = Math.min(1, Math.sqrt(sum / micBuf.length) * 4);
+  $('micFill').style.width = Math.round(level * 100) + '%';
+  $('micState').textContent = g.chanting ? 'LIVE' : 'mic';
+  if (g.chanting && level > .35) chantHit(level > .7 ? 3 : 2);
+}
+function stopMic() { micStream?.getTracks().forEach(t => t.stop()); micStream = null; analyser = null; }
 
-// 흔들기: 가속도 크기가 확 바뀌면 한 번 흔든 것으로 센다
-let lastMag = null, lastShake = 0;
+// ── 흔들기와 기울기 ──
+let lastMag = null, lastShake = 0, listening = false;
 function onMotion(e) {
   const a = e.accelerationIncludingGravity || e.acceleration;
   if (!a || a.x == null) return;
-  sensors.motion = true;
-  const mag = Math.hypot(a.x, a.y, a.z);
-  const now = performance.now();
-  if (lastMag !== null && Math.abs(mag - lastMag) > 12 && now - lastShake > COOLDOWN) { lastShake = now; wave(1.2); }
+  dev.motion = true;
+  const mag = Math.hypot(a.x, a.y, a.z), now = performance.now();
+  if (lastMag !== null && Math.abs(mag - lastMag) > 12 && now - lastShake > COOLDOWN) { lastShake = now; wave(); }
   lastMag = mag;
 }
-// 기울기: 왼쪽 Pink, 가운데 Violet, 오른쪽 Cyan
-function onTilt(e) {
-  if (e.gamma == null) return;
-  sensors.tilt = true;
-  setColor(e.gamma < -18 ? 0 : e.gamma > 18 ? 2 : 1, true);
-}
-
+function onTilt(e) { if (e.gamma == null || !g) return; dev.tilt = true; setAim(e.gamma < -18 ? 0 : e.gamma > 18 ? 2 : 1); }
 async function askSensors() {
+  if (listening) return;
   try {
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-      const r = await DeviceMotionEvent.requestPermission();
-      if (r !== 'granted') return false;
+      if (await DeviceMotionEvent.requestPermission() !== 'granted') return;
     }
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       await DeviceOrientationEvent.requestPermission().catch(() => {});
     }
-  } catch (err) { return false; }
+  } catch (e) { return; }
   window.addEventListener('devicemotion', onMotion);
   window.addEventListener('deviceorientation', onTilt);
-  return true;
+  listening = true;
 }
 
 async function start() {
+  if (me === null) return;
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  ac.resume?.();
   await askSensors();
-  s = { t0: performance.now(), lastTick: performance.now(), lastWave: 0, gauge: 0, hits: 0, misses: 0, waves: 0, streak: 0, best: 0, color: null, call: null, calls: -1, over: false, usedButtons: false };
-  setColor(1, true);
-  $('intro').hidden = true; $('end').hidden = true; $('game').hidden = false;
+  if (!micStream) await startMic();
+  const others = [0, 1, 2, 3].filter(i => i !== me).sort(() => Math.random() - .5);
+  g = { t0: performance.now(), lastTick: performance.now(), lastWave: 0, lastChant: 0, owner: new Array(SEATS).fill(-1), aim: -1,
+        waves: 0, chants: 0, bursts: 0, encore: 0, stage: -1, stageN: -1, chanting: false, cpuAcc: [0, 0, 0, 0], over: false,
+        order: [others[0], me, others[1], others[2], me] }; // 9초씩 무대 5번, 내 그룹은 2번
+  seatEls.forEach(s => { s.style.background = ''; });
+  $('intro').hidden = true; $('end').hidden = true; $('sharedBox').hidden = true; $('game').hidden = false;
+  setAim(1);
   $('hint').textContent = 'Shake your phone, or tap WAVE.';
-  draw(); tick();
+  tick();
   timer = setInterval(tick, 100);
-  setTimeout(() => { if (s && !s.over && !sensors.motion) $('hint').textContent = 'No motion sensor found. Use the color buttons and tap WAVE.'; }, 2500);
+  setTimeout(() => { if (g && !g.over && !dev.motion) $('hint').textContent = 'No motion sensor found. Use the section buttons and tap WAVE.'; }, 2500);
 }
 
-$('start').addEventListener('click', start);
-$('again').addEventListener('click', start);
-$('wave').addEventListener('click', () => wave(1));
-document.querySelectorAll('.colors button').forEach(b => b.addEventListener('click', () => setColor(+b.dataset.c, false)));
-$('copy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('commit').textContent); $('copy').textContent = 'Copied!'; }
-  catch { $('copy').textContent = 'Select the text above to copy'; }
-  setTimeout(() => { $('copy').textContent = 'Copy commit message'; }, 1800);
+function finish() {
+  g.over = true; clearInterval(timer); stopMic();
+  const c = counts();
+  const order = [0, 1, 2, 3].sort((a, b) => c[b] - c[a]);
+  const rank = order.indexOf(me) + 1;
+  const pct = Math.round(c[me] / SEATS * 100);
+  const f = FANDOMS[me];
+  g.result = { pct, rank, c };
+  buzz(rank === 1 ? [150, 80, 150, 80, 400] : 150);
+  if (rank === 1) cheer(1.6);
+  $('game').hidden = true; $('end').hidden = false;
+  $('endTitle').textContent = rank === 1 ? `${f.fandom} took over the stadium!` : `${f.fandom} finished #${rank}`;
+  $('endPct').textContent = pct + '%';
+  $('endRank').textContent = `of the stadium lit in ${f.fandom} color. Rank ${rank} of 4.`;
+  drawBars(c, $('endBars'));
+  const used = [dev.motion ? 'shake' : 'buttons', dev.tilt && 'tilt', dev.mic && 'mic', navigator.vibrate && 'vibration'].filter(Boolean).join('+');
+  $('commit').textContent = rank === 1
+    ? `feat(${f.id}): take over ${pct}% of the stadium, rank 1/4\n\n- ${c[me]} of ${SEATS} seats, ${g.waves} waves, ${g.chants} chants, ${g.bursts} encore bursts\n- played with ${used}`
+    : `wip(${f.id}): ${pct}% of the stadium, rank ${rank}/4\n\n- ${c[me]} of ${SEATS} seats, ${g.waves} waves, ${g.chants} chants, ${g.bursts} encore bursts\n- next: aim where rivals are strong and shout louder`;
+  selfie = null;
+  drawCard();
+  $('shareX').focus();
+}
+
+// ── 카메라: 셀카를 결과 카드에 넣는다. 사진은 휴대폰 밖으로 나가지 않는다 ──
+let camStream = null, selfie = null;
+$('camOn').addEventListener('click', async () => {
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 720, height: 720 } });
+    $('video').srcObject = camStream; await $('video').play();
+    dev.cam = true; $('camBox').hidden = false; $('snap').hidden = false; $('camOn').hidden = true;
+  } catch (e) { $('camOn').textContent = 'Camera not available'; $('camOn').disabled = true; }
 });
+$('snap').addEventListener('click', () => {
+  const v = $('video'), s = Math.min(v.videoWidth, v.videoHeight), cv = document.createElement('canvas');
+  cv.width = cv.height = 600;
+  const x = cv.getContext('2d'); x.translate(600, 0); x.scale(-1, 1);
+  x.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, 600, 600);
+  selfie = cv;
+  camStream?.getTracks().forEach(t => t.stop()); camStream = null;
+  $('camBox').hidden = true; $('snap').hidden = true; $('camOn').hidden = false; $('camOn').textContent = 'Retake selfie';
+  buzz(30); beep(1200, .05, 'sine');
+  drawCard();
+});
+
+function drawCard() {
+  const cv = $('card'), x = cv.getContext('2d'), f = FANDOMS[me], { pct, rank, c } = g.result, W = 1080, H = 1350;
+  const bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#2a1b6b'); bg.addColorStop(1, '#0b0b1f');
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  x.textAlign = 'center'; x.fillStyle = '#f4f1ff';
+  x.font = '900 54px -apple-system, Segoe UI, sans-serif'; x.fillText('ENCORE WAVE', W / 2, 96);
+  x.font = '700 34px -apple-system, Segoe UI, sans-serif'; x.fillStyle = '#c9c3e6'; x.fillText('FANDOM TAKEOVER · JOINT CONCERT', W / 2, 146);
+  // 셀카 또는 응원봉 그림
+  const cx = W / 2, cy = 360, r = 170;
+  x.save(); x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.closePath();
+  x.shadowColor = f.color; x.shadowBlur = 60; x.fillStyle = f.color; x.fill(); x.restore();
+  x.save(); x.beginPath(); x.arc(cx, cy, r - 10, 0, Math.PI * 2); x.clip();
+  if (selfie) x.drawImage(selfie, cx - r, cy - r, r * 2, r * 2);
+  else { const gr = x.createRadialGradient(cx, cy - 30, 10, cx, cy, r); gr.addColorStop(0, '#fff'); gr.addColorStop(1, f.color); x.fillStyle = gr; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
+  x.restore();
+  x.fillStyle = f.color; x.font = '900 72px -apple-system, Segoe UI, sans-serif'; x.fillText(f.fandom, W / 2, 620);
+  x.fillStyle = '#f4f1ff'; x.font = '900 150px -apple-system, Segoe UI, sans-serif'; x.fillText(pct + '%', W / 2, 780);
+  x.font = '700 38px -apple-system, Segoe UI, sans-serif'; x.fillStyle = '#c9c3e6';
+  x.fillText(rank === 1 ? 'of the stadium · RANK 1 · TAKEOVER!' : `of the stadium · RANK ${rank} of 4`, W / 2, 840);
+  // 좌석 지도
+  const sx = 180, sy = 880, cell = 40;
+  g.owner.forEach((o, i) => {
+    const col = i % COLS, row = Math.floor(i / COLS);
+    x.fillStyle = o >= 0 ? FANDOMS[o].color : '#2a2a55';
+    x.beginPath(); x.arc(sx + col * cell + (col >= 6 ? 8 : 0) + (col >= 12 ? 8 : 0), sy + row * 26, 11, 0, Math.PI * 2); x.fill();
+  });
+  // 막대
+  const sorted = [0, 1, 2, 3].sort((a, b) => c[b] - c[a]);
+  sorted.forEach((i, k) => {
+    const y = 1170 + k * 34, p = c[i] / SEATS;
+    x.textAlign = 'left'; x.fillStyle = FANDOMS[i].color; x.font = '800 26px -apple-system, Segoe UI, sans-serif'; x.fillText(FANDOMS[i].fandom, 180, y);
+    x.fillStyle = '#0f0f2b'; x.fillRect(340, y - 20, 480, 18);
+    x.fillStyle = FANDOMS[i].color; x.fillRect(340, y - 20, 480 * p, 18);
+    x.textAlign = 'right'; x.fillStyle = '#f4f1ff'; x.fillText(Math.round(p * 100) + '%', 900, y);
+  });
+  x.textAlign = 'center'; x.fillStyle = '#ffd166'; x.font = '800 30px -apple-system, Segoe UI, sans-serif';
+  x.fillText(`#EncoreWave #${f.tags.join(' #')}`, W / 2, 1320);
+}
+const cardBlob = () => new Promise(res => $('card').toBlob(res, 'image/png'));
+$('saveCard').addEventListener('click', async () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await cardBlob()); a.download = `encore-wave-${FANDOMS[me].id}.png`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+
+// ── 공유: 결과를 주소에 담아, 링크를 연 사람도 결과를 보고 바로 도전하게 한다 ──
+const resultUrl = () => `${SITE}?r=${FANDOMS[me].id}-${g.result.pct}-${g.result.rank}`;
+function shareText() {
+  const f = FANDOMS[me], { pct, rank } = g.result;
+  const head = rank === 1 ? `${f.fandom} took over ${pct}% of the stadium at the joint concert!` : `${f.fandom} lit up ${pct}% of the stadium (rank ${rank}/4) at the joint concert!`;
+  return `${head} Can your fandom beat us? 💡`;
+}
+$('shareX').addEventListener('click', () => {
+  const u = new URL('https://twitter.com/intent/tweet');
+  u.searchParams.set('text', shareText());
+  u.searchParams.set('url', resultUrl());
+  u.searchParams.set('hashtags', ['EncoreWave', ...FANDOMS[me].tags].join(','));
+  window.open(u.toString(), '_blank', 'noopener');
+});
+$('shareMore').addEventListener('click', async () => {
+  const text = `${shareText()} #EncoreWave #${FANDOMS[me].tags.join(' #')}`;
+  const file = new File([await cardBlob()], `encore-wave-${FANDOMS[me].id}.png`, { type: 'image/png' });
+  const data = { title: 'Encore Wave: Fandom Takeover', text, url: resultUrl() };
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ ...data, files: [file] });
+    else if (navigator.share) await navigator.share(data);
+    else copy(`${text} ${resultUrl()}`, $('shareMore'), 'Copied!');
+  } catch (e) { /* 취소 */ }
+});
+$('copyLink').addEventListener('click', () => copy(resultUrl(), $('copyLink'), 'Link copied!'));
+async function copy(text, btn, done) {
+  const old = btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = done; } catch { btn.textContent = 'Copy failed'; }
+  setTimeout(() => { btn.textContent = old; }, 1600);
+}
+
+// 공유받은 결과 (?r=engene-42-1)
+(function showShared() {
+  const m = (new URLSearchParams(location.search).get('r') || '').match(/^([a-z]+)-(\d{1,3})-([1-4])$/);
+  const f = m && FANDOMS.find(x => x.id === m[1]);
+  if (!f) return;
+  const pct = Math.min(100, +m[2]), rank = +m[3];
+  $('sharedBox').hidden = false;
+  $('sharedBox').style.borderColor = f.color;
+  $('sharedTitle').innerHTML = `<span style="color:${f.color}">${f.fandom}</span> lit up ${pct}% of the stadium`;
+  $('sharedText').textContent = `A ${f.group} fan finished rank ${rank} of 4. Pick your fandom and try to beat it.`;
+})();
+
+$('start').addEventListener('click', start);
+$('again').addEventListener('click', () => { camStream?.getTracks().forEach(t => t.stop()); $('end').hidden = true; $('intro').hidden = false; window.scrollTo(0, 0); });
+$('wave').addEventListener('click', wave);
+$('chant').addEventListener('click', () => chantHit(2));
+document.querySelectorAll('.aim-btns button').forEach(b => b.addEventListener('click', () => setAim(+b.dataset.a)));
 </script>
 </body>
 </html>
