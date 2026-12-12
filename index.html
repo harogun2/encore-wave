@@ -73,12 +73,16 @@
   .note { font-size: 12px; color: var(--muted); text-align: center; margin: 4px 0 0; }
   .flash { animation: flash .4s; }
   @keyframes flash { from { box-shadow: 0 0 0 6px var(--yellow), 0 0 60px var(--yellow); } to { box-shadow: none; } }
+  #fx { position: fixed; inset: 0; pointer-events: none; z-index: 9; }
+  #fx.on { animation: fx .45s; }
+  @keyframes fx { from { box-shadow: inset 0 0 0 10px var(--me), inset 0 0 90px var(--me); } to { box-shadow: none; } }
   [hidden] { display: none !important; }
   :focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
+<div id="fx" aria-hidden="true"></div>
 <main>
   <h1>Encore Wave <span>Fandom Takeover</span></h1>
   <p class="sub">A joint concert. Four fandoms. One stadium.</p>
@@ -186,7 +190,11 @@ function cheer(dur = .9) {
   const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1200;
   n.buffer = b; n.connect(f).connect(ac.destination); n.start();
 }
-const buzz = p => { if (navigator.vibrate) navigator.vibrate(p); };
+// 진동과 함께 화면 테두리도 번쩍인다. 진동이 없는 아이폰에서도 알 수 있게.
+const buzz = p => {
+  if (navigator.vibrate) navigator.vibrate(p);
+  if (Array.isArray(p) || p >= 40) { const fx = $('fx'); fx.classList.remove('on'); void fx.offsetWidth; fx.classList.add('on'); }
+};
 
 // ── 팬덤 고르기 ──
 $('fandoms').replaceChildren(...FANDOMS.map((f, i) => {
@@ -422,7 +430,9 @@ function finish() {
   const used = [dev.motion ? 'shake' : 'buttons', dev.tilt && 'tilt', dev.mic && 'mic', navigator.vibrate && 'vibration'].filter(Boolean).join('+');
   $('commit').textContent = rank === 1
     ? `feat(${f.id}): take over ${pct}% of the stadium, rank 1/4\n\n- ${c[me]} of ${SEATS} seats, ${g.waves} waves, ${g.chants} chants, ${g.bursts} encore bursts\n- played with ${used}`
-    : `wip(${f.id}): ${pct}% of the stadium, rank ${rank}/4\n\n- ${c[me]} of ${SEATS} seats, ${g.waves} waves, ${g.chants} chants, ${g.bursts} encore bursts\n- next: aim where rivals are strong and shout louder`;
+    : '';
+  $('commit').hidden = rank !== 1;
+  if (rank !== 1) $('endRank').textContent += ' Take rank 1 to unlock your commit message.';
   selfie = null;
   drawCard();
   $('shareX').focus();
