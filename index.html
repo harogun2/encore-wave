@@ -76,6 +76,17 @@
   #fx { position: fixed; inset: 0; pointer-events: none; z-index: 9; }
   #fx.on { animation: fx .45s; }
   @keyframes fx { from { box-shadow: inset 0 0 0 10px var(--me), inset 0 0 90px var(--me); } to { box-shadow: none; } }
+  .stadium.dim .seats { filter: brightness(.6); transition: filter .4s; }
+  .stadium.dark .seats { filter: brightness(.18); transition: filter .2s; }
+  .stadium.dark { box-shadow: inset 0 0 60px #000; }
+  .now.warn { border-color: var(--cyan); color: var(--cyan); }
+  .now.dark { border-color: #fff; background: #000; color: #fff; }
+  table.board { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.board th, table.board td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); }
+  table.board th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  table.board td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  table.board td b { color: var(--c); }
+  .board-note { font-size: 13px; color: var(--muted); margin: 0; }
   [hidden] { display: none !important; }
   :focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -100,6 +111,7 @@
       <li><b>Shake</b> your lightstick to take seats and fill the Encore gauge.</li>
       <li><b>Tilt</b> left, center or right to aim at a stadium section.</li>
       <li><b>Shout</b> during FANCHANT TIME for bonus seats (microphone).</li>
+      <li><b>Freeze</b> when the LIGHTS go OUT. Your phone buzzes first. Waving in the dark costs seats, staying still wins bonus seats.</li>
       <li><b>Feel</b> the beat: your phone buzzes when stages change and when your Encore bursts.</li>
       <li><b>Selfie</b> fancam on your result card at the end (camera, optional).</li>
     </ul>
@@ -109,6 +121,7 @@
     <p>No sensors or permissions? Every part also works with buttons.</p>
     <button id="start" class="big" type="button" disabled>Pick a fandom first</button>
   </section>
+
 
   <section id="game" hidden>
     <div class="hud"><span>Time <b id="time">45.0</b>s</span><span>Your seats <b id="mySeats">0</b></span></div>
@@ -153,7 +166,15 @@
       <button id="shareMore" class="big alt" type="button">Share card…</button>
       <button id="copyLink" class="big alt" type="button">Copy link</button>
     </div>
+    <button id="postScore" class="big alt" type="button">Post to the fandom board</button>
+    <p class="note">Opens a GitHub issue with your result (GitHub sign-in needed). Posted results are public.</p>
     <button id="again" class="big" type="button">Play again</button>
+  </section>
+  <section id="boardBox" class="panel" aria-labelledby="boardTitle">
+    <h2 id="boardTitle">Fandom board</h2>
+    <p class="board-note">Every posted result adds its seat share to the fandom's power. Which fandom lights up the most?</p>
+    <div id="board" aria-live="polite"><p class="board-note">Loading…</p></div>
+    <button id="boardRefresh" class="big alt" type="button">Refresh board</button>
   </section>
 
   <p class="note">Fan-made game. Not affiliated with any artist or agency. Group names are used only to cheer them on.</p>
@@ -170,6 +191,9 @@ const FANDOMS = [
 ];
 const COLS = 18, ROWS = 10, SEATS = COLS * ROWS, TIME = 45, STAGE_EVERY = 9, COOLDOWN = 150;
 const CHANTS = [[14, 18], [32, 36]]; // 응원법 시간(초)
+// 조명 꺼짐(초): 꺼지기 1.2초 전에 진동으로 먼저 알린다. 꺼진 동안 흔들면 좌석을 잃고, 끝까지 멈추면 보너스.
+const LIGHTS_OUT = [[10.5, 13], [24, 26.5], [39, 41.5]], WARN = 1.2;
+const REPO = 'harogun2/encore-wave';
 const SITE = location.origin + location.pathname;
 let me = null, g = null, timer = null;
 const dev = { motion: false, tilt: false, mic: false, cam: false };
@@ -259,7 +283,10 @@ function wave() {
   if (!g || g.over) return;
   const now = performance.now();
   if (now - g.lastWave < COOLDOWN) return;
-  g.lastWave = now; g.waves++;
+  g.lastWave = now;
+  // 꺼진 뒤 0.4초는 봐준다(흔들다 멈추는 순간의 움직임까지 벌칙으로 세지 않게)
+  if (g.dark) { if (now - g.darkAt < 400 || now - (g.lastCaught || 0) < 500) return; g.lastCaught = now; return caughtInDark(); }
+  g.waves++;
   const bonus = g.stage === me ? 2 : 1;
   take(me, g.aim, 2 * bonus);
   addEncore(3.5 * bonus);
@@ -267,6 +294,17 @@ function wave() {
   if (bonus > 1) buzz(15);
   if (!/BURST/.test($('hint').textContent) || g.waves % 8 === 0)
     $('hint').textContent = bonus > 1 ? `Your group is on stage. Waves count double!` : 'Keep waving! Aim where rivals are strong.';
+  draw();
+}
+
+// 조명이 꺼졌을 때 흔들면 지금 노리는 구역(없으면 아무 곳)에서 내 좌석 4개가 빈자리가 된다
+function caughtInDark() {
+  g.caught++; g.darkMoves++;
+  let mine = SECTION_SEATS[g.aim].filter(i => g.owner[i] === me);
+  if (!mine.length) mine = g.owner.map((o, i) => o === me ? i : -1).filter(i => i >= 0);
+  mine.sort(() => Math.random() - .5).slice(0, 4).forEach(i => { g.owner[i] = -1; seatEls[i].style.background = ''; });
+  buzz(250); beep(110, .25, 'sawtooth', .07);
+  $('hint').textContent = 'Caught waving in the dark! You lost 4 seats. Freeze!';
   draw();
 }
 
@@ -283,6 +321,7 @@ function chantHit(power) {
 
 // ── 컴퓨터 팬덤 셋: 시간이 갈수록 빨라지고, 절반은 내가 가장 강한 구역을 노린다 ──
 function cpuTurn(dt) {
+  if (g.dark) return; // 다른 팬덤도 조명이 꺼지면 멈춘다
   const t = (performance.now() - g.t0) / 1000;
   const rate = 2.3 + t * 0.05;
   for (let f = 0; f < 4; f++) {
@@ -333,10 +372,22 @@ function tick() {
     $('chant').disabled = !chanting;
     if (chanting) { buzz([200, 80, 200]); cheer(.6); }
   }
+  // 조명 꺼짐: 경고 → 꺼짐 → 다시 켜짐
+  const warn = LIGHTS_OUT.some(([a]) => el >= a - WARN && el < a), dark = LIGHTS_OUT.some(([a, b]) => el >= a && el < b);
+  if (warn && !g.warn) { buzz([40, 60, 40, 60, 40]); beep(700, .06, 'sine', .05); }
+  if (dark && !g.dark) { g.darkMoves = 0; g.darkAt = now; buzz(120); beep(160, .3, 'sine', .06); }
+  if (!dark && g.dark) {
+    if (g.darkMoves === 0) { g.freezes++; take(me, g.aim, 6); addEncore(10); cheer(.5); $('hint').textContent = 'Perfect freeze! The crowd loves it: +6 seats.'; }
+    else $('hint').textContent = 'Lights back on. Keep waving!';
+  }
+  g.warn = warn; g.dark = dark;
+  $('stadium').classList.toggle('dim', warn); $('stadium').classList.toggle('dark', dark);
   const f = FANDOMS[g.stage];
-  $('now').classList.toggle('chant', g.chanting);
-  $('now').innerHTML = g.chanting
-    ? `📣 FANCHANT TIME! ${dev.mic ? 'Shout your fanchant!' : 'Tap CHANT fast!'}`
+  $('now').classList.toggle('chant', g.chanting && !dark && !warn);
+  $('now').classList.toggle('warn', warn); $('now').classList.toggle('dark', dark);
+  $('now').innerHTML = dark ? '🌑 LIGHTS OUT! Freeze. Do not wave.'
+    : warn ? '🔦 Lights dimming… get ready to freeze!'
+    : g.chanting ? `📣 FANCHANT TIME! ${dev.mic ? 'Shout your fanchant!' : 'Tap CHANT fast!'}`
     : `Now on stage: <span style="color:${f.color}">${f.group}</span>. ${f.fandom} waves count x2`;
   readMic();
   cpuTurn(now - g.lastTick); g.lastTick = now;
@@ -401,9 +452,11 @@ async function start() {
   if (!micStream) await startMic();
   const others = [0, 1, 2, 3].filter(i => i !== me).sort(() => Math.random() - .5);
   g = { t0: performance.now(), lastTick: performance.now(), lastWave: 0, lastChant: 0, owner: new Array(SEATS).fill(-1), aim: -1,
-        waves: 0, chants: 0, bursts: 0, encore: 0, stage: -1, stageN: -1, chanting: false, cpuAcc: [0, 0, 0, 0], over: false,
+        waves: 0, chants: 0, bursts: 0, encore: 0, caught: 0, freezes: 0, darkMoves: 0, dark: false, warn: false, stage: -1, stageN: -1, chanting: false, cpuAcc: [0, 0, 0, 0], over: false,
         order: [others[0], me, others[1], others[2], me] }; // 9초씩 무대 5번, 내 그룹은 2번
   seatEls.forEach(s => { s.style.background = ''; });
+  $('stadium').classList.remove('dim', 'dark');
+  $('boardBox').hidden = true;
   $('intro').hidden = true; $('end').hidden = true; $('sharedBox').hidden = true; $('game').hidden = false;
   setAim(1);
   $('hint').textContent = 'Shake your phone, or tap WAVE.';
@@ -429,12 +482,14 @@ function finish() {
   drawBars(c, $('endBars'));
   const used = [dev.motion ? 'shake' : 'buttons', dev.tilt && 'tilt', dev.mic && 'mic', navigator.vibrate && 'vibration'].filter(Boolean).join('+');
   $('commit').textContent = rank === 1
-    ? `feat(${f.id}): take over ${pct}% of the stadium, rank 1/4\n\n- ${c[me]} of ${SEATS} seats, ${g.waves} waves, ${g.chants} chants, ${g.bursts} encore bursts\n- played with ${used}`
+    ? `feat(${f.id}): take over ${pct}% of the stadium, rank 1/4\n\n- ${c[me]} of ${SEATS} seats, ${g.waves} waves, ${g.chants} chants, ${g.bursts} encore bursts\n- ${g.freezes}/${LIGHTS_OUT.length} perfect freezes, caught in the dark ${g.caught} times\n- played with ${used}`
     : '';
   $('commit').hidden = rank !== 1;
   if (rank !== 1) $('endRank').textContent += ' Take rank 1 to unlock your commit message.';
   selfie = null;
   drawCard();
+  $('postScore').disabled = false; $('postScore').textContent = 'Post to the fandom board';
+  $('boardBox').hidden = false; loadBoard();
   $('shareX').focus();
 }
 
@@ -546,8 +601,69 @@ async function copy(text, btn, done) {
   $('sharedText').textContent = `A ${f.group} fan finished rank ${rank} of 4. Pick your fandom and try to beat it.`;
 })();
 
+// ── 팬덤 순위판: 결과를 GitHub 이슈로 올리고, 열린 이슈 제목을 모아 팬덤별로 더한다 ──
+// 제목 형식: [score] ENGENE 42% rank 1/4 . 형식이 다른 이슈와 닫힌 이슈는 세지 않는다.
+const SCORE_RE = /^\[score\] (ARMY|ENGENE|STAY|CARAT) (\d{1,3})% rank ([1-4])\/4$/;
+$('postScore').addEventListener('click', () => {
+  const f = FANDOMS[me], r = g.result;
+  const title = `[score] ${f.fandom} ${r.pct}% rank ${r.rank}/4`;
+  const body = `Posted from Encore Wave: Fandom Takeover (fan-made game).\n\n- fandom: ${f.fandom} (${f.group})\n- seats: ${r.pct}% of the stadium\n- rank: ${r.rank} of 4\n- perfect freezes: ${g.freezes}/${LIGHTS_OUT.length}\n\nPlay: ${SITE}`;
+  const u = new URL(`https://github.com/${REPO}/issues/new`);
+  u.searchParams.set('title', title); u.searchParams.set('body', body);
+  window.open(u.toString(), '_blank', 'noopener');
+  $('postScore').textContent = 'Submit the issue on GitHub, then refresh the board';
+});
+async function loadBoard(force) {
+  const box = $('board');
+  try {
+    let issues = null;
+    const cached = JSON.parse(sessionStorage.getItem('ewBoard') || 'null');
+    if (!force && cached && Date.now() - cached.at < 60000) issues = cached.issues;
+    if (!issues) {
+      issues = [];
+      for (let page = 1; page <= 3; page++) {
+        const res = await fetch(`https://api.github.com/repos/${REPO}/issues?state=open&per_page=100&page=${page}`, { headers: { Accept: 'application/vnd.github+json' } });
+        if (!res.ok) throw new Error(res.status);
+        const list = await res.json();
+        issues.push(...list.filter(i => !i.pull_request).map(i => ({ t: i.title, u: i.user?.login || '' })));
+        if (list.length < 100) break;
+      }
+      sessionStorage.setItem('ewBoard', JSON.stringify({ at: Date.now(), issues }));
+    }
+    const stat = FANDOMS.map(f => ({ f, power: 0, plays: 0, wins: 0, best: 0, bestBy: '' }));
+    for (const i of issues) {
+      const m = i.t.match(SCORE_RE); if (!m) continue;
+      const s = stat.find(x => x.f.fandom === m[1]), pct = +m[2];
+      if (pct > 100) continue; // 있을 수 없는 값은 세지 않는다
+      s.plays++; s.power += pct; if (m[3] === '1') s.wins++;
+      if (pct > s.best) { s.best = pct; s.bestBy = i.u; }
+    }
+    stat.sort((a, b) => b.power - a.power || b.wins - a.wins);
+    if (!stat.some(s => s.plays)) { box.innerHTML = '<p class="board-note">No results posted yet. Be the first fandom on the board!</p>'; return; }
+    const tbl = document.createElement('table'); tbl.className = 'board';
+    tbl.innerHTML = '<thead><tr><th scope="col">#</th><th scope="col">Fandom</th><th scope="col">Power</th><th scope="col">Plays</th><th scope="col">Best</th></tr></thead>';
+    const tb = document.createElement('tbody');
+    stat.forEach((s, k) => {
+      const tr = document.createElement('tr'); tr.style.setProperty('--c', s.f.color);
+      const cells = [String(k + 1), null, String(s.power), String(s.plays), s.plays ? `${s.best}%` : '-'];
+      cells.forEach((v, j) => {
+        const td = document.createElement('td'); if (j >= 2) td.className = 'n';
+        if (j === 1) { const b = document.createElement('b'); b.textContent = s.f.fandom; td.append(b); if (s.bestBy) td.title = `Best by @${s.bestBy}`; }
+        else td.textContent = v;
+        tr.append(td);
+      });
+      tb.append(tr);
+    });
+    tbl.append(tb); box.replaceChildren(tbl);
+  } catch (e) {
+    box.innerHTML = '<p class="board-note">The board could not load right now (GitHub limits how often it can be read). Try again in a minute.</p>';
+  }
+}
+$('boardRefresh').addEventListener('click', () => loadBoard(true));
+loadBoard();
+
 $('start').addEventListener('click', start);
-$('again').addEventListener('click', () => { camStream?.getTracks().forEach(t => t.stop()); $('end').hidden = true; $('intro').hidden = false; window.scrollTo(0, 0); });
+$('again').addEventListener('click', () => { camStream?.getTracks().forEach(t => t.stop()); $('end').hidden = true; $('intro').hidden = false; $('boardBox').hidden = false; window.scrollTo(0, 0); });
 $('wave').addEventListener('click', wave);
 $('chant').addEventListener('click', () => chantHit(2));
 document.querySelectorAll('.aim-btns button').forEach(b => b.addEventListener('click', () => setAim(+b.dataset.a)));
