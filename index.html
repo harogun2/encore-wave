@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b1f">
+<title>Encore Wave - shake your lightstick</title>
+<meta name="description" content="A phone game: tilt to pick your lightstick color, shake to wave it, and fill the stadium for an encore.">
+<style>
+  :root { --night:#0b0b1f; --card:#17173a; --text:#f4f1ff; --muted:#c9c3e6; --pink:#ff5fae; --violet:#a78bfa; --cyan:#5ee1ff; --yellow:#ffd166; --red:#ff6b6b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--night); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", sans-serif; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; align-items: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  main { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+  h1 { margin: 4px 0 0; font-size: 30px; font-weight: 900; text-align: center; letter-spacing: -.02em; }
+  h1 span { background: linear-gradient(90deg, var(--pink), var(--violet), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin: 0; text-align: center; color: var(--muted); font-size: 15px; }
+  .hud { display: flex; justify-content: space-between; font-weight: 800; font-size: 15px; color: var(--muted); }
+  .hud b { color: var(--text); font-size: 20px; }
+  .stage { position: relative; height: 150px; border-radius: 20px; overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #2a1b6b, #0b0b1f 70%); border: 2px solid #3a3a6e; }
+  .call { position: absolute; top: 12px; left: 0; right: 0; text-align: center; font-weight: 900; font-size: 22px; text-shadow: 0 0 14px currentColor; }
+  .call small { display: block; font-size: 12px; color: var(--muted); text-shadow: none; letter-spacing: .1em; }
+  .crowd { position: absolute; bottom: 0; left: 0; right: 0; height: 64px; display: flex; justify-content: space-around; align-items: flex-end; padding: 0 6px; }
+  .crowd i { width: 6px; height: 26px; border-radius: 3px; background: #3a3a6e; transition: background .2s, box-shadow .2s, transform .15s; transform-origin: bottom; }
+  .crowd i.lit { box-shadow: 0 0 10px currentColor; }
+  .gauge { height: 26px; border-radius: 999px; background: var(--card); border: 2px solid #3a3a6e; overflow: hidden; position: relative; }
+  .gauge > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--pink), var(--yellow)); transition: width .12s linear; }
+  .gauge span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--night); mix-blend-mode: normal; text-shadow: 0 0 4px rgba(255,255,255,.6); }
+  .stick { display: grid; place-items: center; height: 170px; }
+  .stick svg { height: 160px; transition: transform .08s; filter: drop-shadow(0 0 18px var(--glow, var(--violet))); }
+  .colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .colors button, .big { min-height: 52px; border-radius: 16px; border: 2px solid #3a3a6e; background: var(--card); color: var(--text); font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
+  .colors button[aria-pressed="true"] { border-color: currentColor; box-shadow: 0 0 0 2px currentColor inset, 0 0 18px currentColor; }
+  .big { width: 100%; min-height: 64px; font-size: 20px; background: linear-gradient(90deg, var(--pink), var(--yellow)); color: var(--night); border: 0; }
+  .big.alt { background: var(--card); color: var(--text); border: 2px solid var(--violet); }
+  .hint { margin: 0; text-align: center; color: var(--muted); font-size: 14px; min-height: 2.6em; }
+  .panel { background: var(--card); border: 2px solid #3a3a6e; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .panel h2 { margin: 0; font-size: 22px; }
+  .panel p { margin: 0; color: var(--muted); }
+  code.commit { display: block; padding: 12px; border-radius: 12px; background: #0b0b1f; border: 1px solid var(--cyan); color: var(--cyan); font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+  .flash { animation: flash .35s; }
+  @keyframes flash { from { background: rgba(255,209,102,.35); } to { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Encore <span>Wave</span></h1>
+  <p class="sub">Tilt to pick your lightstick color. Shake to wave it. Fill the stadium before the show ends.</p>
+
+  <section id="intro" class="panel">
+    <h2>How to play</h2>
+    <p>1. The stage calls a color. Tilt your phone left, center or right to match it.</p>
+    <p>2. Shake to wave. The right color fills the encore gauge. The wrong color drains it.</p>
+    <p>3. Reach 100% in 40 seconds to get an encore and your own commit message.</p>
+    <p>No sensors? Use the color buttons and tap WAVE.</p>
+    <button id="start" class="big" type="button">Start the show</button>
+  </section>
+
+  <section id="game" hidden>
+    <div class="hud"><span>Time <b id="time">40.0</b>s</span><span>Hits <b id="hits">0</b></span></div>
+    <div class="stage" id="stage">
+      <div class="call" id="call" aria-live="polite"><small>THE STAGE CALLS</small>PINK</div>
+      <div class="crowd" id="crowd" aria-hidden="true"></div>
+    </div>
+    <div class="gauge" role="progressbar" aria-label="Encore gauge" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div><span id="pct">0%</span></div>
+    <div class="stick" aria-hidden="true">
+      <svg id="stick" viewBox="0 0 60 160"><defs><radialGradient id="bulb"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fff" stop-opacity=".9"/><stop id="bulbColor" offset="1" stop-color="#a78bfa"/></radialGradient></defs>
+        <g id="stickColor" style="color: var(--violet)"><circle cx="30" cy="34" r="28" fill="url(#bulb)"/><circle cx="30" cy="34" r="28" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/></g>
+        <rect x="22" y="60" width="16" height="96" rx="7" fill="#e9e4ff"/><rect x="22" y="72" width="16" height="6" fill="#3a3a6e"/></svg>
+    </div>
+    <div class="colors" role="group" aria-label="Lightstick color">
+      <button type="button" data-c="0" style="color: var(--pink)" aria-pressed="false">Pink</button>
+      <button type="button" data-c="1" style="color: var(--violet)" aria-pressed="true">Violet</button>
+      <button type="button" data-c="2" style="color: var(--cyan)" aria-pressed="false">Cyan</button>
+    </div>
+    <button id="wave" class="big alt" type="button">WAVE</button>
+    <p class="hint" id="hint"></p>
+  </section>
+
+  <section id="end" class="panel" hidden aria-live="polite">
+    <h2 id="endTitle">ENCORE!</h2>
+    <p id="endText"></p>
+    <code class="commit" id="commit"></code>
+    <button id="copy" class="big alt" type="button">Copy commit message</button>
+    <button id="again" class="big" type="button">Play again</button>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const COLORS = [
+  { name: 'PINK', css: '#ff5fae' },
+  { name: 'VIOLET', css: '#a78bfa' },
+  { name: 'CYAN', css: '#5ee1ff' },
+];
+const TIME = 40, CALL_EVERY = 5;
+let s = null, timer = null, sensors = { motion: false, tilt: false };
+
+// 관중 응원봉 24개
+const crowd = $('crowd');
+for (let i = 0; i < 24; i++) crowd.append(document.createElement('i'));
+
+function setColor(c, fromTilt) {
+  if (!s || s.color === c) return;
+  s.color = c;
+  $('stickColor').style.color = COLORS[c].css;
+  $('bulbColor').setAttribute('stop-color', COLORS[c].css);
+  document.querySelector('.stick svg').style.setProperty('--glow', COLORS[c].css);
+  for (const b of document.querySelectorAll('.colors button')) b.setAttribute('aria-pressed', String(+b.dataset.c === c));
+  if (!fromTilt) s.usedButtons = true;
+}
+
+function newCall() {
+  let c; do { c = Math.floor(Math.random() * 3); } while (s && c === s.call);
+  s.call = c;
+  $('call').innerHTML = `<small>THE STAGE CALLS</small>${COLORS[c].name}`;
+  $('call').style.color = COLORS[c].css;
+  $('stage').classList.remove('flash'); void $('stage').offsetWidth; $('stage').classList.add('flash');
+  if (navigator.vibrate) navigator.vibrate(60);
+}
+
+const COOLDOWN = 150; // 흔들기와 누르기 모두 0.15초에 한 번만 센다
+function wave(power = 1) {
+  if (!s || s.over) return;
+  const now = performance.now();
+  if (now - s.lastWave < COOLDOWN) return;
+  s.lastWave = now;
+  const right = s.color === s.call;
+  s.waves++;
+  if (right) { s.gauge = Math.min(100, s.gauge + 1.6 * power); s.hits++; s.streak++; s.best = Math.max(s.best, s.streak); }
+  else { s.gauge = Math.max(0, s.gauge - 3); s.streak = 0; s.misses++; if (navigator.vibrate) navigator.vibrate([30, 40, 30]); }
+  const stick = $('stick');
+  stick.style.transform = `rotate(${s.waves % 2 ? 14 : -14}deg)`;
+  setTimeout(() => { stick.style.transform = ''; }, 90);
+  $('hint').textContent = right ? (s.streak >= 10 ? `Streak ${s.streak}! The crowd is going wild.` : 'Nice wave!') : `Wrong color! The stage wants ${COLORS[s.call].name}.`;
+  draw();
+  if (s.gauge >= 100) finish(true);
+}
+
+function draw() {
+  $('bar').style.width = s.gauge + '%';
+  $('pct').textContent = Math.floor(s.gauge) + '%';
+  document.querySelector('.gauge').setAttribute('aria-valuenow', Math.floor(s.gauge));
+  $('hits').textContent = s.hits;
+  const lit = Math.round(s.gauge / 100 * 24);
+  crowd.querySelectorAll('i').forEach((el, i) => {
+    const on = i < lit;
+    el.classList.toggle('lit', on);
+    el.style.background = on ? COLORS[s.call].css : '#3a3a6e';
+    el.style.color = on ? COLORS[s.call].css : '';
+    el.style.transform = on ? `rotate(${(s.waves + i) % 2 ? 8 : -8}deg)` : '';
+  });
+}
+
+function tick() {
+  const now = performance.now();
+  const left = Math.max(0, TIME - (now - s.t0) / 1000);
+  // 흔들지 않으면 관중 불빛이 조금씩 꺼진다
+  s.gauge = Math.max(0, s.gauge - 0.06 * ((now - s.lastTick) / 100)); s.lastTick = now; draw();
+  $('time').textContent = left.toFixed(1);
+  const n = Math.floor((TIME - left) / CALL_EVERY);
+  if (n !== s.calls) { s.calls = n; newCall(); }
+  if (left <= 0) finish(false);
+}
+
+function finish(won) {
+  if (s.over) return;
+  s.over = true; clearInterval(timer);
+  const secs = ((performance.now() - s.t0) / 1000).toFixed(1);
+  const how = sensors.motion && !s.usedButtons ? 'shake+tilt' : sensors.motion ? 'shake' : 'buttons';
+  if (won && navigator.vibrate) navigator.vibrate([100, 60, 100, 60, 300]);
+  $('game').hidden = true; $('end').hidden = false;
+  $('endTitle').textContent = won ? 'ENCORE!' : 'The lights went down';
+  $('endText').textContent = won
+    ? `You lit up the stadium in ${secs}s with ${s.hits} good waves and a best streak of ${s.best}.`
+    : `The gauge reached ${Math.floor(s.gauge)}%. Match the called color and keep waving.`;
+  $('commit').textContent = won
+    ? `feat(encore): light up the stadium in ${secs}s\n\n- ${s.hits} waves on the called color, best streak ${s.best}\n- ${s.misses} wrong-color waves\n- played with ${how}`
+    : `wip(show): gauge stopped at ${Math.floor(s.gauge)}%\n\n- ${s.hits} good waves, ${s.misses} wrong-color waves\n- next time: watch the color call`;
+  $('again').focus();
+}
+
+// 흔들기: 가속도 크기가 확 바뀌면 한 번 흔든 것으로 센다
+let lastMag = null, lastShake = 0;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity || e.acceleration;
+  if (!a || a.x == null) return;
+  sensors.motion = true;
+  const mag = Math.hypot(a.x, a.y, a.z);
+  const now = performance.now();
+  if (lastMag !== null && Math.abs(mag - lastMag) > 12 && now - lastShake > COOLDOWN) { lastShake = now; wave(1.2); }
+  lastMag = mag;
+}
+// 기울기: 왼쪽 Pink, 가운데 Violet, 오른쪽 Cyan
+function onTilt(e) {
+  if (e.gamma == null) return;
+  sensors.tilt = true;
+  setColor(e.gamma < -18 ? 0 : e.gamma > 18 ? 2 : 1, true);
+}
+
+async function askSensors() {
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') return false;
+    }
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      await DeviceOrientationEvent.requestPermission().catch(() => {});
+    }
+  } catch (err) { return false; }
+  window.addEventListener('devicemotion', onMotion);
+  window.addEventListener('deviceorientation', onTilt);
+  return true;
+}
+
+async function start() {
+  await askSensors();
+  s = { t0: performance.now(), lastTick: performance.now(), lastWave: 0, gauge: 0, hits: 0, misses: 0, waves: 0, streak: 0, best: 0, color: null, call: null, calls: -1, over: false, usedButtons: false };
+  setColor(1, true);
+  $('intro').hidden = true; $('end').hidden = true; $('game').hidden = false;
+  $('hint').textContent = 'Shake your phone, or tap WAVE.';
+  draw(); tick();
+  timer = setInterval(tick, 100);
+  setTimeout(() => { if (s && !s.over && !sensors.motion) $('hint').textContent = 'No motion sensor found. Use the color buttons and tap WAVE.'; }, 2500);
+}
+
+$('start').addEventListener('click', start);
+$('again').addEventListener('click', start);
+$('wave').addEventListener('click', () => wave(1));
+document.querySelectorAll('.colors button').forEach(b => b.addEventListener('click', () => setColor(+b.dataset.c, false)));
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('commit').textContent); $('copy').textContent = 'Copied!'; }
+  catch { $('copy').textContent = 'Select the text above to copy'; }
+  setTimeout(() => { $('copy').textContent = 'Copy commit message'; }, 1800);
+});
+</script>
+</body>
+</html>
